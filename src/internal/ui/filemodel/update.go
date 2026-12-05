@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -81,10 +82,27 @@ func (m *Model) UpdatePreviewPanel(msg preview.UpdateMsg) tea.Cmd {
 	m.FilePreview.Apply(msg)
 
 	// For Kitty images, transmit image data directly to the terminal
-	if raw := msg.GetRawTransmit(); raw != "" {
-		return tea.Raw(raw)
+	raw := msg.GetRawTransmit()
+	if raw == "" {
+		return nil
 	}
-	return nil
+
+	// Sixel pixels are stored in terminal cells, so they must be written
+	// after the cell renderer paints this frame, otherwise the frame erases
+	// them again. Two attempts: one right after the frame, one a little later
+	// to survive any follow up repaint (metadata arriving, etc).
+	if m.FilePreview.UsesSixel() {
+		return tea.Batch(
+			tea.Tick(sixelFirstRedrawDelay, func(time.Time) tea.Msg {
+				return preview.NewRedrawMsg(raw)
+			}),
+			tea.Tick(sixelSecondRedrawDelay, func(time.Time) tea.Msg {
+				return preview.NewRedrawMsg(raw)
+			}),
+		)
+	}
+
+	return tea.Raw(raw)
 }
 
 func (m *Model) GetFilePreviewCmd(forcePreviewRender bool) tea.Cmd {

@@ -83,6 +83,12 @@ func (m *Model) IsLoading() bool {
 	return m.loading
 }
 
+// UsesSixel reports whether images are drawn with the sixel protocol, which
+// needs its graphics written after the frame instead of before it.
+func (m *Model) UsesSixel() bool {
+	return m.imagePreviewer != nil && m.imagePreviewer.IsSixelCapable()
+}
+
 func (m *Model) ToggleOpen() {
 	m.open = !m.open
 }

@@ -55,3 +55,21 @@ func (msg UpdateMsg) GetContentHeight() int {
 func (msg UpdateMsg) GetRawTransmit() string {
 	return msg.rawTransmit
 }
+
+// RedrawMsg carries graphics data that must be written to the terminal *after*
+// the cell renderer has painted the frame.
+//
+// Sixel pixels live in the terminal's cells, so if we emit them before the new
+// frame is drawn, the frame paints the panel background straight over them and
+// the image disappears. Delaying the write by a frame keeps the image on screen.
+type RedrawMsg struct {
+	raw string
+}
+
+func NewRedrawMsg(raw string) RedrawMsg {
+	return RedrawMsg{raw: raw}
+}
+
+func (msg RedrawMsg) Raw() string {
+	return msg.raw
+}
