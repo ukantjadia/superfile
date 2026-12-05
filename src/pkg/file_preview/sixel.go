@@ -116,6 +116,10 @@ func (p *ImagePreviewer) renderWithSixel(path string, maxWidth, maxHeight, sideA
 	// chafa ends with a newline, which would scroll the screen.
 	payload = strings.TrimRight(payload, "\r\n")
 
+	// chafa toggles the cursor around its output; superfile owns the cursor.
+	payload = strings.ReplaceAll(payload, "\x1b[?25l", "")
+	payload = strings.ReplaceAll(payload, "\x1b[?25h", "")
+
 	row := 1 + sixelContentTopOffset
 	col := 1 + sideAreaWidth + sixelContentLeftOffset
 
