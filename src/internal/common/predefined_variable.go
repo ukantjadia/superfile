@@ -92,6 +92,7 @@ var (
 		".svg":  true,
 		".webp": true,
 		".ico":  true,
+		".avif": true,
 	}
 	VideoExtensions = map[string]bool{
 		".mkv":  true,

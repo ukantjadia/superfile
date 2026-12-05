@@ -20,6 +20,7 @@ type ImageRenderer int
 const (
 	RendererANSI ImageRenderer = iota
 	RendererKitty
+	RendererSixel
 )
 
 func (f ImageRenderer) String() string {
@@ -28,6 +29,8 @@ func (f ImageRenderer) String() string {
 		return "ANSI"
 	case RendererKitty:
 		return "Kitty"
+	case RendererSixel:
+		return "Sixel"
 	default:
 		return common.InvalidTypeString
 	}
@@ -74,6 +77,26 @@ func (p *ImagePreviewer) ImagePreview(path string, maxWidth int, maxHeight int,
 
 	// Create dimensions string for cache key
 	dimensions := fmt.Sprintf("%d,%d,%s,%d", maxWidth, maxHeight, defaultBGColor, sideAreaWidth)
+
+	// Sixel first: on terminals like foot it is the only pixel accurate option.
+	if p.IsSixelCapable() {
+		cacheKey := getPreviewObjKey(path, dimensions, RendererSixel)
+		rawKey := cacheKey + ":raw"
+
+		if preview, exists := p.cache.Get(cacheKey); exists {
+			if rawTransmit, rawExists := p.cache.Get(rawKey); rawExists && rawTransmit != "" {
+				return preview, rawTransmit, nil
+			}
+		}
+
+		render, rawTransmit, err := p.renderWithSixel(path, maxWidth, maxHeight, sideAreaWidth)
+		if err == nil && rawTransmit != "" {
+			p.cache.Set(cacheKey, render)
+			p.cache.Set(rawKey, rawTransmit)
+			return render, rawTransmit, nil
+		}
+		slog.Error("Sixel renderer failed, falling back", "error", err)
+	}
 
 	// Try Kitty first as it's more modern
 	if p.IsKittyCapable() {
