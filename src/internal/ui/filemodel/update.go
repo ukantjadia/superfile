@@ -103,7 +103,7 @@ func (m *Model) GetFilePreviewCmd(forcePreviewRender bool) tea.Cmd {
 	}
 
 	m.FilePreview.SetLocation(selectedItem.Location)
-	m.FilePreview.SetLoading()
+	m.FilePreview.SetLoadingFor(selectedItem.Location)
 
 	// HACK!!!. fileModel must not be aware of other dimensions. but...
 	// Unfortunately, previewPanel isn't completely 'under' fileModel

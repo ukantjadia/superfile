@@ -18,7 +18,9 @@ type Model struct {
 	contentWidth  int
 	contentHeight int
 
-	loading            bool
+	loading bool
+	// loadingLabel describes what is being rendered, e.g. "photo.jpg (4.2 MB)"
+	loadingLabel       string
 	imagePreviewer     *filepreview.ImagePreviewer
 	batCmd             string
 	thumbnailGenerator *filepreview.ThumbnailGenerator

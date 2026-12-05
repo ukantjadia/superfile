@@ -19,7 +19,11 @@ func (m *Model) GetFilePreviewRender() string {
 	if m.FilePreview.GetContentHeight() == m.Height &&
 		m.FilePreview.GetContentWidth() == m.ExpectedPreviewWidth {
 		if m.FilePreview.IsLoading() {
-			return m.FilePreview.RenderText(FilePreviewLoadingText)
+			text := FilePreviewLoadingText
+			if label := m.FilePreview.GetLoadingLabel(); label != "" {
+				text = FilePreviewLoadingText + "\n" + label
+			}
+			return m.FilePreview.RenderText(text)
 		}
 		return m.FilePreview.GetContent()
 	}

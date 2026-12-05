@@ -23,7 +23,15 @@ import (
 // the view keeps a blank block of the same size so nothing paints over it.
 
 const (
-	sixelEncodeTimeout = 5 * time.Second
+	sixelEncodeTimeout = 10 * time.Second
+
+	// Keep one row of slack so a rounding error can never bleed into the
+	// footer (metadata / clipboard / process bar).
+	sixelBottomSafetyRows = 1
+
+	// chafa work factor: 1 is fastest, 9 is best quality. 3 keeps large
+	// photos responsive while still looking clean at preview size.
+	sixelWorkFactor = "3"
 
 	// The preview panel's content area starts one row below the top border.
 	sixelContentTopOffset = 1
@@ -84,6 +92,11 @@ func (p *ImagePreviewer) renderWithSixel(path string, maxWidth, maxHeight, sideA
 	if maxWidth <= 0 || maxHeight <= 0 {
 		return "", "", fmt.Errorf("dimensions must be positive (maxWidth=%d, maxHeight=%d)", maxWidth, maxHeight)
 	}
+
+	blockWidth, blockHeight := maxWidth, maxHeight
+	if maxHeight > sixelBottomSafetyRows+1 {
+		maxHeight -= sixelBottomSafetyRows
+	}
 	if chafaPath == "" {
 		return "", "", fmt.Errorf("chafa not found")
 	}
@@ -91,13 +104,27 @@ func (p *ImagePreviewer) renderWithSixel(path string, maxWidth, maxHeight, sideA
 	ctx, cancel := context.WithTimeout(context.Background(), sixelEncodeTimeout)
 	defer cancel()
 
+	// chafa converts cells to pixels with its font ratio. If that ratio does
+	// not match the real terminal cell, the picture spills past the panel and
+	// paints over the footer. Feed it the measured cell size instead.
+	cell := p.terminalCap.GetTerminalCellSize()
+	fontRatio := fmt.Sprintf("%d/%d", cell.PixelsPerColumn, cell.PixelsPerRow)
+
 	// --animate off keeps multi frame images to a single frame.
 	// --polite off avoids terminal capability queries, which tmux can swallow.
+	// --optimize 9 shrinks the sixel payload, which matters for big photos.
 	cmd := exec.CommandContext(ctx, chafaPath,
 		"-f", "sixels",
 		"-s", fmt.Sprintf("%dx%d", maxWidth, maxHeight),
+		"--font-ratio", fontRatio,
 		"--animate", "off",
 		"--polite", "off",
+		"--passthrough", "none",
+		"--optimize", "9",
+		// Dithering triples the payload size, and the terminal has to parse
+		// every byte. At preview size the difference is barely visible.
+		"--dither", "none",
+		"-w", sixelWorkFactor,
 		"--",
 		path,
 	)
@@ -124,14 +151,14 @@ func (p *ImagePreviewer) renderWithSixel(path string, maxWidth, maxHeight, sideA
 	col := 1 + sideAreaWidth + sixelContentLeftOffset
 
 	// Save cursor, wipe the old picture, jump to the panel, draw, restore cursor.
-	raw := "\x1b7" + sixelClearRegion(row, col, maxWidth, maxHeight) +
+	raw := "\x1b7" + sixelClearRegion(row, col, blockWidth, blockHeight) +
 		fmt.Sprintf("\x1b[%d;%dH", row, col) + payload + "\x1b8"
 
 	if os.Getenv("TMUX") != "" && os.Getenv("SPF_SIXEL_TMUX_PASSTHROUGH") == "1" {
 		raw = tmuxPassthrough(raw)
 	}
 
-	return sixelBlankBlock(maxWidth, maxHeight), raw, nil
+	return sixelBlankBlock(blockWidth, blockHeight), raw, nil
 }
 
 // sixelClearRegion blanks the preview area so a smaller new image does not

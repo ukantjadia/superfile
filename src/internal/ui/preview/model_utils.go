@@ -1,6 +1,11 @@
 package preview
 
-import "log/slog"
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+)
 
 func (m *Model) GetContent() string {
 	return m.content
@@ -28,6 +33,35 @@ func (m *Model) SetLocation(location string) {
 
 func (m *Model) SetLoading() {
 	m.loading = true
+	m.loadingLabel = ""
+}
+
+// SetLoadingFor marks the panel as loading and records what is being rendered,
+// so the user sees which file (and how big) is holding things up.
+func (m *Model) SetLoadingFor(path string) {
+	m.loading = true
+	m.loadingLabel = filepath.Base(path)
+	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+		m.loadingLabel += " (" + humanSize(info.Size()) + ")"
+	}
+}
+
+// GetLoadingLabel returns the description of the in flight preview, if known.
+func (m *Model) GetLoadingLabel() string {
+	return m.loadingLabel
+}
+
+func humanSize(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := int64(unit), 0
+	for v := n / unit; v >= unit; v /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
 // All content change happen via this only, to ensure the sync between
@@ -38,6 +72,7 @@ func (m *Model) setContent(content string, width int, height int, location strin
 	m.contentHeight = height
 	m.location = location
 	m.loading = false
+	m.loadingLabel = ""
 }
 
 func (m *Model) SetEmptyWithDimensions(width int, height int) {
